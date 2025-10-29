@@ -1,0 +1,180 @@
+====================================================================
+FITNESS TRACKER — ТЕХНИЧЕСКАЯ ДОКУМЕНТАЦИЯ
+Версия: 1.0
+Дата: 30 октября 2025 г.
+====================================================================
+
+1. АРХИТЕКТУРА ПРИЛОЖЕНИЯ
+
+Приложение построено по клиент-серверной архитектуре:
+
+- Фронтенд (клиентская часть):
+  • Фреймворк: React 18+
+  • Управление состоянием: Redux Toolkit
+  • Роутинг: React Router v6
+  • Сборка: Vite
+  • Язык: JavaScript (ES6+)
+  • Стили: инлайновые (без CSS-фреймворков, например, Tailwind)
+
+- Бэкенд (серверная часть, опционально):
+  • Тип: REST API
+  • Функции: аутентификация, хранение данных пользователя (профиль, план тренировок, питание, достижения), обработка регистрации
+
+Структура фронтенда:
+
+src/
+├── main.jsx                 — точка входа
+├── App.jsx                  — маршрутизация
+├── index.css                — глобальный фон
+│
+├── pages/
+│   ├── LoginPage.jsx        — вход
+│   ├── RegisterPage.jsx     — многошаговая регистрация (4 шага)
+│   └── DashboardPage.jsx    — личный кабинет
+│
+├── components/              — UI-компоненты
+│   ├── Step1Personal.jsx
+│   ├── Step2DietRestrictions.jsx
+│   ├── Step3WorkoutRestrictions.jsx
+│   ├── Step4WorkoutPlan.jsx
+│   ├── Sidebar.jsx
+│   ├── PlanTab.jsx
+│   ├── NutritionTab.jsx
+│   ├── AchievementsTab.jsx
+│   └── ProfileModal.jsx
+│
+└── store/
+    ├── store.js             — настройка Redux
+    ├── registrationSlice.js — данные регистрации
+    └── userSlice.js         — данные пользователя + асинхронная загрузка
+
+Особенности:
+- Все данные регистрации сохраняются в Redux и отправляются на сервер единым JSON-запросом.
+- В Dashboard данные подгружаются с сервера при монтировании через createAsyncThunk.
+- Неделя в плане тренировок начинается с понедельника.
+- Цель тренировок (похудение, набор массы и т.д.) выбирается при регистрации и редактируется в профиле.
+
+2. БЭКЕНД: ВАРИАНТЫ И РАЗМЕЩЕНИЕ
+
+У вас есть три варианта реализации бэкенда:
+
+--------------------------------------------------
+ВАРИАНТ 1: Локальный mock-бэкенд (json-server)
+--------------------------------------------------
+Подходит для: демонстрации, обучения, прототипирования.
+
+Как настроить:
+1. Установите json-server:
+   npm install -g json-server
+
+2. Создайте файл db.json в корне проекта (рядом с package.json):
+   {
+     "user": {
+       "profile": { ... },
+       "weeklyPlan": { ... },
+       "nutritionLog": [],
+       "achievements": { ... }
+     }
+   }
+
+3. Запустите:
+   json-server --watch db.json --port 3001
+
+4. Во фронтенде (userSlice.js) укажите:
+   fetch('http://localhost:3001/user')
+
+Размещение файлов:
+- db.json → /fitness-tracker/db.json
+
+--------------------------------------------------
+ВАРИАНТ 2: Собственный бэкенд на Node.js + Express
+--------------------------------------------------
+Подходит для: полного контроля, сохранения данных между сессиями.
+
+Структура проекта:
+fitness-tracker/
+├── frontend/   ← ваш текущий Vite-проект
+└── backend/    ← новый сервер
+    ├── package.json
+    ├── server.js
+    └── (опционально) data/, models/, routes/
+
+Пример server.js:
+const express = require('express');
+const cors = require('cors');
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+let userData = { /* начальные данные */ };
+
+app.get('/api/user/data', (req, res) => res.json(userData));
+app.post('/api/register', (req, res) => { userData = req.body; res.status(201).json({ ok: true }); });
+
+app.listen(3001, () => console.log('Server on http://localhost:3001'));
+
+Запуск:
+cd backend
+npm init -y
+npm install express cors
+node server.js
+
+Размещение файлов:
+- backend/ → /fitness-tracker/backend/
+
+--------------------------------------------------
+ВАРИАНТ 3: Облачный бэкенд (Firebase, Supabase)
+--------------------------------------------------
+Подходит для: продакшена, мобильных приложений, масштабирования.
+
+Рекомендуется:
+- Firebase Firestore (NoSQL + аутентификация)
+- Supabase (PostgreSQL + REST API)
+
+Настройка:
+1. Зарегистрируйтесь на firebase.google.com или supabase.com
+2. Создайте проект
+3. Установите SDK во фронтенд:
+   npm install firebase   // или @supabase/supabase-js
+4. Инициализируйте в src/lib/firebase.js
+5. Используйте в thunks (userSlice.js)
+
+Размещение файлов:
+- Конфигурация → /fitness-tracker/src/lib/
+
+3. СВЯЗКА ФРОНТЕНДА И БЭКЕНДА
+
+- Во всех fetch-запросах указывайте полный URL:
+  fetch('http://localhost:3001/api/user/data')
+
+- Настройте CORS на бэкенде (Express):
+  app.use(cors())
+
+- Для удобства разработки можно использовать прокси в vite.config.js:
+  export default defineConfig({
+    server: {
+      proxy: {
+        '/api': 'http://localhost:3001'
+      }
+    }
+  })
+  Тогда во фронтенде можно писать:
+  fetch('/api/user/data')
+
+4. РЕКОМЕНДАЦИИ
+
+- Для учебных проектов (курсовых, дипломов) — используйте Вариант 2 (Express).
+- Для быстрой демонстрации — Вариант 1 (json-server).
+- Для реального приложения — Вариант 3 (Firebase/Supabase).
+
+5. ЗАПУСК ПРОЕКТА
+
+Фронтенд:
+npm install
+npm run dev   → http://localhost:5173
+
+Бэкенд (если используется):
+cd backend
+node server.js → http://localhost:3001
+
+====================================================================
